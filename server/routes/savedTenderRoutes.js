@@ -8,12 +8,14 @@ export function createSavedTenderRouter(getDatabase) {
   const {
     saveTender,
     getSavedTenders,
+    checkSaved,
     removeSavedTender
   } = createSavedTenderController(getDatabase);
 
   router.use(protect);
   router.post('/', saveTender);
   router.get('/', getSavedTenders);
+  router.get('/check/:tenderId', checkSaved);
   router.delete('/:id', removeSavedTender);
 
   return router;

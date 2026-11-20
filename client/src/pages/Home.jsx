@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Search,
   Building2,
@@ -9,9 +10,21 @@ import {
   TrendingUp,
   Users
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 function Home() {
+  const [query, setQuery] = useState("");
+  const navigate = useNavigate();
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    if (query.trim()) {
+      navigate(`/tenders?search=${encodeURIComponent(query.trim())}`);
+    } else {
+      navigate("/tenders");
+    }
+  };
+
   return (
     <>
       <section className="hero" id="about">
@@ -31,14 +44,16 @@ function Home() {
             manage your opportunities in one place.
           </p>
 
-          <div className="search-box">
+          <form className="search-box" onSubmit={handleSearch}>
             <Search size={22} />
             <input
               type="text"
               placeholder="Search tenders, products or services..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
             />
-            <button>Search</button>
-          </div>
+            <button type="submit">Search</button>
+          </form>
 
           <div className="hero-note">
             <CheckCircle size={17} />

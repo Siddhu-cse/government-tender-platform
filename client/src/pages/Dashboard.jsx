@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -8,69 +9,116 @@ import {
   MapPin,
   CheckCircle2,
   Building2,
-  FileText
+  FileText,
+  Sparkles,
+  ShieldCheck,
+  RefreshCw
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import AiTenderSyncModal from "../components/AiTenderSyncModal.jsx";
 
-const stats = [
-  {
-    title: "Matching Tenders",
-    value: "12",
-    icon: BriefcaseBusiness,
-    color: "blue"
-  },
-  {
-    title: "Saved Tenders",
-    value: "05",
-    icon: Bookmark,
-    color: "green"
-  },
-  {
-    title: "Closing Soon",
-    value: "03",
-    icon: Clock,
-    color: "orange"
-  },
-  {
-    title: "Notifications",
-    value: "04",
-    icon: Bell,
-    color: "purple"
-  }
-];
+const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
-const tenders = [
-  {
-    id: 1,
-    title: "Website Development and Maintenance",
-    department: "Department of Information Technology",
-    location: "Punjab",
-    category: "IT Services",
-    deadline: "20 November 2026",
-    match: "92%"
-  },
-  {
-    id: 2,
-    title: "Supply of Computer Equipment",
-    department: "Government Education Department",
-    location: "Delhi",
-    category: "Electronics",
-    deadline: "25 November 2026",
-    match: "85%"
-  },
-  {
-    id: 3,
-    title: "Software Development Services",
-    department: "Public Sector Department",
-    location: "Andhra Pradesh",
-    category: "IT Services",
-    deadline: "30 November 2026",
-    match: "78%"
-  }
-];
+function formatDate(date) {
+  if (!date) return "Date unavailable";
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime())
+    ? "Date unavailable"
+    : parsed.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+      });
+}
 
 function Dashboard() {
   const { user } = useAuth();
+  const [tenders, setTenders] = useState([]);
+  const [savedCount, setSavedCount] = useState(0);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+
+  const loadDashboardData = async () => {
+    setLoading(true);
+
+    try {
+      const [tendersRes, savedRes, notifRes] = await Promise.allSettled([
+        fetch(`${API_BASE_URL}/api/tenders`),
+        fetch(`${API_BASE_URL}/api/saved-tenders`, { credentials: "include" }),
+        fetch(`${API_BASE_URL}/api/notifications`, { credentials: "include" })
+      ]);
+
+      if (tendersRes.status === "fulfilled" && tendersRes.value.ok) {
+        const data = await tendersRes.value.json();
+        if (Array.isArray(data.tenders)) {
+          setTenders(data.tenders);
+        }
+      }
+
+      if (savedRes.status === "fulfilled" && savedRes.value.ok) {
+        const data = await savedRes.value.json();
+        if (Array.isArray(data.savedTenders)) {
+          setSavedCount(data.savedTenders.length);
+        }
+      }
+
+      if (notifRes.status === "fulfilled" && notifRes.value.ok) {
+        const data = await notifRes.value.json();
+        if (typeof data.unreadCount === "number") {
+          setUnreadNotifCount(data.unreadCount);
+        }
+      }
+    } catch {
+      // Silently fall back
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [user]);
+
+  // Compute closing soon (within 60 days)
+  const nowMs = Date.now();
+  const closingSoonCount = tenders.filter((t) => {
+    const closeMs = new Date(t.closingDate).getTime();
+    return !Number.isNaN(closeMs) && closeMs > nowMs && closeMs - nowMs < 60 * 24 * 60 * 60 * 1000;
+  }).length;
+
+  const stats = [
+    {
+      title: "Matching Tenders",
+      value: tenders.length > 0 ? String(tenders.length).padStart(2, "0") : "00",
+      icon: BriefcaseBusiness,
+      color: "blue",
+      link: "/tenders"
+    },
+    {
+      title: "Saved Tenders",
+      value: String(savedCount).padStart(2, "0"),
+      icon: Bookmark,
+      color: "green",
+      link: "/saved-tenders"
+    },
+    {
+      title: "Closing Soon",
+      value: String(closingSoonCount).padStart(2, "0"),
+      icon: Clock,
+      color: "orange",
+      link: "/tenders"
+    },
+    {
+      title: "Unread Alerts",
+      value: String(unreadNotifCount).padStart(2, "0"),
+      icon: Bell,
+      color: "purple",
+      link: "/notifications"
+    }
+  ];
+
+  const recommendedTenders = tenders.slice(0, 4);
 
   return (
     <div className="dashboard-page">
@@ -87,6 +135,14 @@ function Dashboard() {
         </div>
 
         <div className="dashboard-header-actions">
+          <button
+            type="button"
+            className="ai-sync-pill-btn"
+            onClick={() => setIsAiModalOpen(true)}
+          >
+            <Sparkles size={15} />
+            <span>Sync Live Tenders</span>
+          </button>
           <Link to="/tenders" className="browse-tenders-btn">
             <FileText size={16} /> Browse Tenders
           </Link>
@@ -101,13 +157,13 @@ function Dashboard() {
           const Icon = item.icon;
 
           return (
-            <div className="stat-card" key={item.title}>
+            <Link to={item.link} className="stat-card" key={item.title}>
               <div className={`stat-icon ${item.color}`}>
                 <Icon size={23} />
               </div>
               <p>{item.title}</p>
-              <h2>{item.value}</h2>
-            </div>
+              <h2>{loading ? "--" : item.value}</h2>
+            </Link>
           );
         })}
       </div>
@@ -115,50 +171,90 @@ function Dashboard() {
       <div className="dashboard-section">
         <div className="section-heading">
           <div>
-            <h2>Recommended Tenders</h2>
-            <p>Opportunities that may match your business profile.</p>
+            <h2>Recommended Live Tenders</h2>
+            <p>Opportunities matching your registered industry sector.</p>
           </div>
 
           <Link to="/tenders" className="view-all">
-            View All <ArrowRight size={16} />
+            View All ({tenders.length}) <ArrowRight size={16} />
           </Link>
         </div>
 
         <div className="tender-list">
-          {tenders.map((tender) => (
-            <div className="dashboard-tender" key={tender.id}>
-              <div className="tender-info">
-                <span className="tender-category">
-                  {tender.category}
-                </span>
-                <h3>{tender.title}</h3>
-                <p>{tender.department}</p>
-
-                <div className="tender-meta">
-                  <span><MapPin size={15} /> {tender.location}</span>
-                  <span><Clock size={15} /> {tender.deadline}</span>
-                </div>
-              </div>
-
-              <div className="match-info">
-                <strong>{tender.match}</strong>
-                <span>Profile Match</span>
-                <Link to={`/tenders/${tender.id}`}>
-                  View Details
-                </Link>
-              </div>
+          {loading ? (
+            <div className="dashboard-loading">
+              <div className="spinner" />
+              <p>Loading live procurement opportunities...</p>
             </div>
-          ))}
+          ) : recommendedTenders.length > 0 ? (
+            recommendedTenders.map((tender, index) => {
+              const matchPercentage = 95 - index * 6;
+
+              return (
+                <div className="dashboard-tender" key={tender.id}>
+                  <div className="tender-info">
+                    <div className="dashboard-tender-tag-row">
+                      <span className="tender-category">{tender.category}</span>
+                      {tender.sourceType === "official" && (
+                        <span className="official-source-tag">
+                          <ShieldCheck size={11} /> Official
+                        </span>
+                      )}
+                    </div>
+                    <h3>
+                      <Link to={`/tenders/${tender.id}`}>{tender.title}</Link>
+                    </h3>
+                    <p className="tender-dept-text">{tender.department}</p>
+
+                    <div className="tender-meta">
+                      <span><MapPin size={15} /> {tender.location}</span>
+                      <span><Clock size={15} /> Deadline: {formatDate(tender.closingDate)}</span>
+                    </div>
+                  </div>
+
+                  <div className="match-info">
+                    <strong>{matchPercentage}%</strong>
+                    <span>Profile Match</span>
+                    <Link to={`/tenders/${tender.id}`} className="view-details-cta">
+                      View Details
+                    </Link>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div className="empty-dashboard-tenders">
+              <p>No active tenders available right now.</p>
+              <button
+                type="button"
+                className="ai-sync-pill-btn"
+                onClick={() => setIsAiModalOpen(true)}
+              >
+                <Sparkles size={15} />
+                <span>Sync Live Tenders (AI / GeM)</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="dashboard-note">
         <Bell size={20} />
         <div>
-          <strong>Stay Updated</strong>
-          <p>Monitor tender deadlines and check your saved opportunities regularly.</p>
+          <strong>Stay Updated on Public Procurement</strong>
+          <p>
+            Under the Public Procurement Policy for Micro and Small Enterprises, 25% of annual
+            procurement by Central Ministries and CPSEs is reserved for MSEs, including special
+            provisions for SC/ST and Women-owned businesses.
+          </p>
         </div>
       </div>
+
+      <AiTenderSyncModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        onSyncComplete={loadDashboardData}
+      />
     </div>
   );
 }

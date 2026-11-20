@@ -3,22 +3,19 @@ import { createSavedTenderDocument } from '../models/SavedTender.js';
 const publicProjection = { _id: 0 };
 
 export function createSavedTenderController(getDatabase) {
-  const requireMsme = (req, res) => {
-    if (req.user?.role !== 'msme' || typeof req.user.id !== 'string' || !req.user.id) {
-      res.status(req.user?.role === 'admin' ? 403 : 401).json({
+  const requireUser = (req, res) => {
+    if (!req.user || typeof req.user.id !== 'string' || !req.user.id) {
+      res.status(401).json({
         success: false,
-        message: req.user?.role === 'admin'
-          ? 'Access denied. MSME accounts only.'
-          : 'Not authorized. Please login.'
+        message: 'Not authorized. Please login.'
       });
       return false;
     }
-
     return true;
   };
 
   const saveTender = async (req, res, next) => {
-    if (!requireMsme(req, res)) {
+    if (!requireUser(req, res)) {
       return;
     }
 
@@ -38,9 +35,11 @@ export function createSavedTenderController(getDatabase) {
       });
     }
 
+    const cleanTenderId = tenderId.trim();
+
     try {
       const tender = await database.collection('tenders').findOne(
-        { id: tenderId.trim() },
+        { id: cleanTenderId },
         { projection: publicProjection }
       );
 
@@ -51,9 +50,24 @@ export function createSavedTenderController(getDatabase) {
         });
       }
 
+      // Check if already saved
+      const existing = await database.collection('savedTenders').findOne({
+        user: req.user.id,
+        tender: cleanTenderId
+      });
+
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          message: 'Tender is already in your saved list.',
+          savedTender: { ...existing, tender }
+        });
+      }
+
       const savedTender = createSavedTenderDocument({
         userId: req.user.id,
-        tenderId: tender.id
+        tenderId: cleanTenderId,
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : ''
       });
 
       await database.collection('savedTenders').insertOne(savedTender);
@@ -65,8 +79,8 @@ export function createSavedTenderController(getDatabase) {
       });
     } catch (error) {
       if (error.code === 11000) {
-        return res.status(409).json({
-          success: false,
+        return res.status(200).json({
+          success: true,
           message: 'You have already saved this tender.'
         });
       }
@@ -76,7 +90,7 @@ export function createSavedTenderController(getDatabase) {
   };
 
   const getSavedTenders = async (req, res, next) => {
-    if (!requireMsme(req, res)) {
+    if (!requireUser(req, res)) {
       return;
     }
 
@@ -108,10 +122,18 @@ export function createSavedTenderController(getDatabase) {
         : [];
       const tendersById = new Map(tenders.map((tender) => [tender.id, tender]));
 
-      const populatedSavedTenders = savedTenders.map((savedTender) => ({
-        ...savedTender,
-        tender: tendersById.get(savedTender.tender) ?? null
-      }));
+      const populatedSavedTenders = savedTenders.map((savedTender) => {
+        const tenderData = tendersById.get(savedTender.tender);
+        if (!tenderData) return null;
+        return {
+          ...tenderData,
+          savedId: savedTender.id,
+          savedAt: savedTender.savedAt,
+          notes: savedTender.notes,
+          trackingStatus: savedTender.trackingStatus,
+          tender: tenderData
+        };
+      }).filter(Boolean);
 
       return res.status(200).json({
         success: true,
@@ -123,8 +145,39 @@ export function createSavedTenderController(getDatabase) {
     }
   };
 
+  const checkSaved = async (req, res, next) => {
+    if (!requireUser(req, res)) {
+      return;
+    }
+
+    const database = getDatabase();
+    if (!database) {
+      return res.status(503).json({ success: false, message: 'Database is unavailable.' });
+    }
+
+    const tenderId = req.params.tenderId?.trim();
+    if (!tenderId) {
+      return res.status(400).json({ success: false, message: 'Tender ID is required.' });
+    }
+
+    try {
+      const savedDoc = await database.collection('savedTenders').findOne({
+        user: req.user.id,
+        tender: tenderId
+      });
+
+      return res.status(200).json({
+        success: true,
+        saved: Boolean(savedDoc),
+        savedId: savedDoc?.id || null
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+
   const removeSavedTender = async (req, res, next) => {
-    if (!requireMsme(req, res)) {
+    if (!requireUser(req, res)) {
       return;
     }
 
@@ -136,7 +189,8 @@ export function createSavedTenderController(getDatabase) {
       });
     }
 
-    if (typeof req.params.id !== 'string' || !req.params.id.trim()) {
+    const targetId = req.params.id?.trim();
+    if (!targetId) {
       return res.status(400).json({
         success: false,
         message: 'Invalid saved tender ID.'
@@ -144,15 +198,18 @@ export function createSavedTenderController(getDatabase) {
     }
 
     try {
+      // Allow deleting by either the saved document ID (saved-tender-...) or the tender ID directly
       const result = await database.collection('savedTenders').deleteOne({
-        id: req.params.id.trim(),
-        user: req.user.id
+        $or: [
+          { id: targetId, user: req.user.id },
+          { tender: targetId, user: req.user.id }
+        ]
       });
 
       if (result.deletedCount === 0) {
         return res.status(404).json({
           success: false,
-          message: 'Saved tender not found.'
+          message: 'Saved tender not found in your list.'
         });
       }
 
@@ -165,5 +222,5 @@ export function createSavedTenderController(getDatabase) {
     }
   };
 
-  return { saveTender, getSavedTenders, removeSavedTender };
+  return { saveTender, getSavedTenders, checkSaved, removeSavedTender };
 }

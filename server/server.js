@@ -4,13 +4,16 @@ import dotenv from 'dotenv';
 import express from 'express';
 import { MongoClient } from 'mongodb';
 import { ensureBusinessProfileIndexes } from './models/BusinessProfile.js';
+import { ensureNotificationIndexes } from './models/Notification.js';
 import { ensureSavedTenderIndexes } from './models/SavedTender.js';
 import { ensureTenderIndexes } from './models/Tender.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createBusinessRouter } from './routes/businessRoutes.js';
 import { createBusinessProfileRouter } from './routes/businessProfileRoutes.js';
+import { createNotificationRouter } from './routes/notificationRoutes.js';
 import { createSavedTenderRouter } from './routes/savedTenderRoutes.js';
 import { createTenderRouter } from './routes/tenderRoutes.js';
+import { createAiTenderRouter } from './routes/aiTenderRoutes.js';
 
 dotenv.config();
 
@@ -33,6 +36,8 @@ app.use('/api/business-profile', createBusinessProfileRouter(() => database));
 app.use('/api/business', createBusinessRouter(() => database));
 app.use('/api/tenders', createTenderRouter(() => database));
 app.use('/api/saved-tenders', createSavedTenderRouter(() => database));
+app.use('/api/notifications', createNotificationRouter(() => database));
+app.use('/api/ai-tenders', createAiTenderRouter(() => database));
 
 app.get('/', (req, res) => {
   res.send('Government Tender Platform Backend is Running!');
@@ -96,6 +101,7 @@ if (process.env.NODE_ENV !== 'test' && process.argv[1] && process.argv[1].endsWi
     await ensureBusinessProfileIndexes(database.collection('businessProfiles'));
     await ensureSavedTenderIndexes(database.collection('savedTenders'));
     await ensureTenderIndexes(database.collection('tenders'));
+    await ensureNotificationIndexes(database.collection('notifications'));
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
