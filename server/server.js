@@ -1,0 +1,109 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import dotenv from 'dotenv';
+import express from 'express';
+import { MongoClient } from 'mongodb';
+import { ensureBusinessProfileIndexes } from './models/BusinessProfile.js';
+import { ensureSavedTenderIndexes } from './models/SavedTender.js';
+import { ensureTenderIndexes } from './models/Tender.js';
+import { createAuthRouter } from './routes/authRoutes.js';
+import { createBusinessRouter } from './routes/businessRoutes.js';
+import { createBusinessProfileRouter } from './routes/businessProfileRoutes.js';
+import { createSavedTenderRouter } from './routes/savedTenderRoutes.js';
+import { createTenderRouter } from './routes/tenderRoutes.js';
+
+dotenv.config();
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+let database;
+
+app.use(cors({
+  origin: [
+    process.env.CLIENT_URL,
+    'http://localhost:5174',
+    'http://localhost:5173'
+  ].filter(Boolean),
+  credentials: true
+}));
+app.use(express.json());
+app.use(cookieParser());
+app.use('/api/auth', createAuthRouter(() => database));
+app.use('/api/business-profile', createBusinessProfileRouter(() => database));
+app.use('/api/business', createBusinessRouter(() => database));
+app.use('/api/tenders', createTenderRouter(() => database));
+app.use('/api/saved-tenders', createSavedTenderRouter(() => database));
+
+app.get('/', (req, res) => {
+  res.send('Government Tender Platform Backend is Running!');
+});
+
+app.get('/api/health', (req, res) => {
+  const isReady = Boolean(database);
+  res.status(isReady ? 200 : 503).json({
+    success: isReady,
+    status: isReady ? 'ok' : 'unavailable',
+    message: isReady
+      ? 'Backend API and database are working successfully'
+      : 'Backend database is not connected',
+    timestamp: new Date().toISOString()
+  });
+});
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'Route not found.'
+  });
+});
+
+app.use((error, req, res, next) => {
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  if (error.code === 11000) {
+    return res.status(409).json({
+      success: false,
+      message: 'An account with this email already exists.'
+    });
+  }
+
+  console.error('API request failed:', error.message);
+  return res.status(500).json({
+    success: false,
+    message: 'An unexpected server error occurred.'
+  });
+});
+
+export default app;
+
+if (process.env.NODE_ENV !== 'test' && process.argv[1] && process.argv[1].endsWith('server.js')) {
+  const startServer = async () => {
+    if (!process.env.MONGODB_URI) {
+      throw new Error('MONGODB_URI is required. Add it to server/.env before starting the API.');
+    }
+
+    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+      throw new Error('JWT_SECRET must be set to a random secret of at least 32 characters.');
+    }
+
+    const client = new MongoClient(process.env.MONGODB_URI);
+    await client.connect();
+    console.log('MongoDB Connected Successfully');
+    database = client.db(process.env.MONGODB_DB_NAME || 'government_tender');
+    await database.collection('users').createIndex({ normalizedEmail: 1 }, { unique: true });
+    await ensureBusinessProfileIndexes(database.collection('businessProfiles'));
+    await ensureSavedTenderIndexes(database.collection('savedTenders'));
+    await ensureTenderIndexes(database.collection('tenders'));
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  };
+
+  startServer().catch((error) => {
+    console.error('Unable to start the API:', error.message);
+    process.exitCode = 1;
+  });
+}
