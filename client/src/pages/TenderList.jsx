@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import AiTenderSyncModal from "../components/AiTenderSyncModal.jsx";
+import TenderSyncModal from "../components/TenderSyncModal.jsx";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
@@ -210,8 +210,8 @@ function TenderList() {
             className="ai-sync-trigger-btn"
             onClick={() => setIsAiModalOpen(true)}
           >
-            <Sparkles size={16} />
-            <span>Sync Live Govt Tenders (AI / GeM)</span>
+            <RefreshCw size={16} />
+            <span>Sync Live Government Tenders</span>
           </button>
         </div>
       </div>
@@ -414,7 +414,7 @@ function TenderList() {
         </section>
       </div>
 
-      <AiTenderSyncModal
+      <TenderSyncModal
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
         onSyncComplete={() => {

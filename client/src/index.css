@@ -2707,31 +2707,7 @@ a {
   text-decoration: underline;
 }
 
-.api-key-guide-box {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  padding: 12px;
-  margin-top: 8px;
-  font-size: 12px;
-  color: #1e40af;
-}
 
-.api-key-guide-box h4 {
-  font-size: 12.5px;
-  margin-bottom: 6px;
-}
-
-.api-key-guide-box ul {
-  padding-left: 18px;
-  line-height: 1.6;
-}
-
-.api-key-guide-box a {
-  color: #2563eb;
-  font-weight: 600;
-  text-decoration: underline;
-}
 
 .modal-input {
   padding: 10px 14px;

@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   RefreshCw
 } from "lucide-react";
-import AiTenderSyncModal from "../components/AiTenderSyncModal.jsx";
+import TenderSyncModal from "../components/TenderSyncModal.jsx";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
@@ -373,7 +373,7 @@ function AdminDashboard() {
           </div>
         )}
 
-        <AiTenderSyncModal
+        <TenderSyncModal
           isOpen={isAiModalOpen}
           onClose={() => setIsAiModalOpen(false)}
           onSyncComplete={fetchTenders}

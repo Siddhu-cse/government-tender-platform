@@ -15,7 +15,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
-import AiTenderSyncModal from "../components/AiTenderSyncModal.jsx";
+import TenderSyncModal from "../components/TenderSyncModal.jsx";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
@@ -250,7 +250,7 @@ function Dashboard() {
         </div>
       </div>
 
-      <AiTenderSyncModal
+      <TenderSyncModal
         isOpen={isAiModalOpen}
         onClose={() => setIsAiModalOpen(false)}
         onSyncComplete={loadDashboardData}
