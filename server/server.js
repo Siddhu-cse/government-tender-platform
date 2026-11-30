@@ -82,10 +82,7 @@ app.get('/api/health', (req, res) => {
 const clientDistPath = path.join(__dirname, '../client/dist');
 app.use(express.static(clientDistPath));
 
-app.get('*', (req, res, next) => {
-  if (req.path.startsWith('/api')) {
-    return next();
-  }
+app.get(/^(?!\/api).*$/, (req, res, next) => {
   const indexHtml = path.join(clientDistPath, 'index.html');
   res.sendFile(indexHtml, (err) => {
     if (err) {
