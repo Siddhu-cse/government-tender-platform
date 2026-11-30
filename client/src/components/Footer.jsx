@@ -1,34 +1,35 @@
 import { Building2 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 function Footer() {
   return (
     <footer className="footer">
       <div className="footer-content">
         <div>
-          <h2><Building2 size={23} /> MSME Tender</h2>
+          <h2><Building2 size={23} /> MSMETender</h2>
           <p>
-            Helping MSMEs discover relevant government
-            procurement opportunities.
+            Empowering Indian MSMEs to discover, track, and
+            participate in government procurement opportunities.
           </p>
         </div>
 
         <div>
           <h3>Quick Links</h3>
-          <a href="/">Home</a>
-          <a href="#about">About</a>
-          <a href="#features">Features</a>
+          <Link to="/">Home</Link>
+          <Link to="/tenders">Browse Tenders</Link>
+          <Link to="/register">Register</Link>
         </div>
 
         <div>
-          <h3>Support</h3>
-          <a href="#contact">Contact</a>
-          <a href="#faq">FAQs</a>
+          <h3>Official Portals</h3>
+          <a href="https://gem.gov.in" target="_blank" rel="noopener noreferrer">GeM Portal</a>
+          <a href="https://eprocure.gov.in" target="_blank" rel="noopener noreferrer">eProcure CPPP</a>
+          <a href="https://msme.gov.in" target="_blank" rel="noopener noreferrer">MSME Ministry</a>
         </div>
       </div>
 
       <div className="footer-bottom">
-        © 2026 MSME Tender Matchmaking Platform.
-        Independent discovery platform, not a government portal.
+        © 2026 MSMETender — Independent discovery platform. Not affiliated with any government body.
       </div>
     </footer>
   );

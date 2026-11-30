@@ -214,9 +214,9 @@ function Home() {
       <section className="cta-section">
         <h2>Ready to Discover New Opportunities?</h2>
         <p>Create your MSME profile and start exploring tenders.</p>
-        <a href="/register" className="cta-button">
+        <Link to="/register" className="cta-button">
           Get Started <ArrowRight size={18} />
-        </a>
+        </Link>
       </section>
     </>
   );

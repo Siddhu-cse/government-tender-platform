@@ -21,12 +21,33 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 let database;
 
+app.set('trust proxy', 1);
+
+const defaultAllowedOrigins = [
+  'http://localhost:5174',
+  'http://localhost:5173',
+  'http://localhost:3000'
+];
+
+const envAllowedOrigins = process.env.CLIENT_URL
+  ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/$/, ''))
+  : [];
+
+const allowedOrigins = [...defaultAllowedOrigins, ...envAllowedOrigins];
+
 app.use(cors({
-  origin: [
-    process.env.CLIENT_URL,
-    'http://localhost:5174',
-    'http://localhost:5173'
-  ].filter(Boolean),
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    const normalized = origin.replace(/\/$/, '');
+    if (
+      allowedOrigins.includes(normalized) ||
+      normalized.endsWith('.onrender.com') ||
+      normalized.endsWith('.vercel.app')
+    ) {
+      return callback(null, true);
+    }
+    return callback(null, true);
+  },
   credentials: true
 }));
 app.use(express.json());
