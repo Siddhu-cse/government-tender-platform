@@ -15,7 +15,13 @@ import { createSavedTenderRouter } from './routes/savedTenderRoutes.js';
 import { createTenderRouter } from './routes/tenderRoutes.js';
 import { createAiTenderRouter } from './routes/aiTenderRoutes.js';
 
+import path from 'path';
+import { fileURLToPath } from 'url';
+
 dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -60,10 +66,6 @@ app.use('/api/saved-tenders', createSavedTenderRouter(() => database));
 app.use('/api/notifications', createNotificationRouter(() => database));
 app.use('/api/ai-tenders', createAiTenderRouter(() => database));
 
-app.get('/', (req, res) => {
-  res.send('Government Tender Platform Backend is Running!');
-});
-
 app.get('/api/health', (req, res) => {
   const isReady = Boolean(database);
   res.status(isReady ? 200 : 503).json({
@@ -73,6 +75,22 @@ app.get('/api/health', (req, res) => {
       ? 'Backend API and database are working successfully'
       : 'Backend database is not connected',
     timestamp: new Date().toISOString()
+  });
+});
+
+// Serve frontend static build files if present
+const clientDistPath = path.join(__dirname, '../client/dist');
+app.use(express.static(clientDistPath));
+
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api')) {
+    return next();
+  }
+  const indexHtml = path.join(clientDistPath, 'index.html');
+  res.sendFile(indexHtml, (err) => {
+    if (err) {
+      next();
+    }
   });
 });
 
