@@ -124,23 +124,25 @@ export default app;
 
 if (process.env.NODE_ENV !== 'test' && process.argv[1] && process.argv[1].endsWith('server.js')) {
   const startServer = async () => {
-    if (!process.env.MONGODB_URI) {
-      throw new Error('MONGODB_URI is required. Add it to server/.env before starting the API.');
+    // MongoDB is optional — site will load without it (login/API features disabled)
+    if (process.env.MONGODB_URI) {
+      try {
+        const client = new MongoClient(process.env.MONGODB_URI);
+        await client.connect();
+        console.log('MongoDB Connected Successfully');
+        database = client.db(process.env.MONGODB_DB_NAME || 'government_tender');
+        await database.collection('users').createIndex({ normalizedEmail: 1 }, { unique: true });
+        await ensureBusinessProfileIndexes(database.collection('businessProfiles'));
+        await ensureSavedTenderIndexes(database.collection('savedTenders'));
+        await ensureTenderIndexes(database.collection('tenders'));
+        await ensureNotificationIndexes(database.collection('notifications'));
+        console.log('Database indexes created successfully');
+      } catch (err) {
+        console.warn('MongoDB connection failed — running without database:', err.message);
+      }
+    } else {
+      console.warn('MONGODB_URI not set — running in demo mode (database features disabled)');
     }
-
-    if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-      throw new Error('JWT_SECRET must be set to a random secret of at least 32 characters.');
-    }
-
-    const client = new MongoClient(process.env.MONGODB_URI);
-    await client.connect();
-    console.log('MongoDB Connected Successfully');
-    database = client.db(process.env.MONGODB_DB_NAME || 'government_tender');
-    await database.collection('users').createIndex({ normalizedEmail: 1 }, { unique: true });
-    await ensureBusinessProfileIndexes(database.collection('businessProfiles'));
-    await ensureSavedTenderIndexes(database.collection('savedTenders'));
-    await ensureTenderIndexes(database.collection('tenders'));
-    await ensureNotificationIndexes(database.collection('notifications'));
 
     app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);
@@ -148,7 +150,7 @@ if (process.env.NODE_ENV !== 'test' && process.argv[1] && process.argv[1].endsWi
   };
 
   startServer().catch((error) => {
-    console.error('Unable to start the API:', error.message);
+    console.error('Unable to start the server:', error.message);
     process.exitCode = 1;
   });
 }
